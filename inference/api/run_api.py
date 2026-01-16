@@ -140,6 +140,7 @@ def call_chat(
     top_p,
     max_tokens,
     system_message,
+    client=None,
     **model_args,
 ):
     """
@@ -150,6 +151,7 @@ def call_chat(
         inputs (str): The inputs to generate completions for.
         temperature (float): The temperature to use.
         top_p (float): The top_p to use.
+        client (OpenAI, optional): Custom OpenAI client (for local vLLM server). If None, uses global openai.
         **model_args (dict): Additional model arguments.
 
     Returns:
@@ -162,7 +164,8 @@ def call_chat(
     ]
 
     try:
-        response = openai.chat.completions.create(
+        api_client = client if client else openai
+        response = api_client.chat.completions.create(
             model=model_name_or_path,
             messages=messages,
             temperature=temperature,
@@ -173,7 +176,11 @@ def call_chat(
 
         input_tokens = response.usage.prompt_tokens
         output_tokens = response.usage.completion_tokens
-        cost = calc_cost(model_name_or_path, input_tokens, output_tokens)
+        # For local models, cost is 0
+        if model_name_or_path in MODEL_COST_PER_INPUT:
+            cost = calc_cost(model_name_or_path, input_tokens, output_tokens)
+        else:
+            cost = 0
         return response, cost
 
     except Exception as e:
